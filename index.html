@@ -46,7 +46,7 @@
       <div>
         <div class="flex items-center gap-1.5">
           <h1 class="font-bold text-sm tracking-wide text-white">SiKucing Pro AI</h1>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold border border-amber-500/30">UNLOCKED</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold border border-amber-500/30">v1.1</span>
         </div>
         <p id="sessionBanner" class="text-[11px] text-slate-400">Memuat jam sesi pasar...</p>
       </div>
@@ -229,7 +229,7 @@
     <div class="card-dark rounded-2xl p-4 space-y-3">
       <div class="flex items-center justify-between">
         <h2 class="font-bold text-sm text-amber-400">👁️ AI Chart Screenshot Analyzer</h2>
-        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Gemini Vision</span>
+        <span id="visionModelBadge" class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">gemini-3.5-flash-lite</span>
       </div>
       <p class="text-xs text-slate-300 leading-relaxed">
         Unggah tangkapan layar chart dari <strong>MT5</strong> atau <strong>TradingView</strong>. AI akan membaca struktur SMC (BOS/FVG), posisi awan Ichimoku, dan merumuskan zona Entry, SL, serta TP yang aman untuk akun prop firm.
@@ -260,16 +260,28 @@
 
   <!-- TAB 4: AI CO-PILOT & SETTINGS -->
   <main id="tab-settings" class="hidden p-3 space-y-3.5">
-    <!-- Gemini API Key Setup -->
+    <!-- Gemini API Key & Model Setup -->
     <div class="card-dark rounded-2xl p-4 space-y-3">
-      <h2 class="font-bold text-sm text-amber-400">🔑 Konfigurasi Gemini API Key (Privat di HP)</h2>
+      <h2 class="font-bold text-sm text-amber-400">🔑 Konfigurasi Gemini API & Model (Privat di HP)</h2>
       <p class="text-xs text-slate-400 leading-relaxed">
-        API Key disimpan 100% di memori lokal browser HP kamu (<code>localStorage</code>) dan tidak pernah dikirim ke server mana pun selain langsung ke Google Gemini API.
+        API Key disimpan 100% di memori lokal browser HP kamu (<code>localStorage</code>) dan terhubung langsung ke endpoint resmi Google Gemini API.
       </p>
       <div class="flex gap-2">
         <input id="geminiApiKeyInput" type="password" placeholder="Tempel AIzaSy... di sini" class="flex-1 bg-[#0B0E14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
         <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl font-bold text-xs gold-gradient">Simpan</button>
       </div>
+
+      <div class="space-y-1.5 pt-1">
+        <label class="text-xs text-slate-300 font-semibold block">Pilih Mesin Model API (Auto-Fallback Aktif)</label>
+        <select id="geminiModelSelect" onchange="saveModelPreference()" class="w-full bg-[#0B0E14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Default & Rekomendasi API)</option>
+          <option value="gemini-3.5-flash">Gemini 3.5 Flash (Analisa Seimbang)</option>
+          <option value="gemini-3.5-pro">Gemini 3.5 Pro (Penalaran Mendalam)</option>
+          <option value="custom">Custom Model ID...</option>
+        </select>
+        <input id="customModelInput" type="text" placeholder="Ketik ID model khusus (misal: gemini-3.5-flash-lite)" oninput="saveModelPreference()" class="hidden w-full bg-[#0B0E14] border border-amber-500/40 rounded-xl px-3 py-2 text-xs text-white mt-1.5" />
+      </div>
+
       <div id="apiKeyStatus" class="text-[11px] text-slate-400"></div>
     </div>
 
@@ -321,7 +333,7 @@
       XAUUSD: {
         badge: 'Aktif (S3 + S8 Filtered)',
         badgeClass: 'bg-amber-500/20 text-amber-300',
-        note: '<strong>XAUUSD:</strong> Hindari entry S8 pada pukul 15:00 WIB (08:00 UTC) saat London Open sweep dan di atas pukul 21:00 WIB untuk mencegah triple swap rollover.'
+        note: '<strong>XAUUSD:</strong> Hindari entry S8 pada pukul 15:00 WIB (08:00 UTC) saat London Open liquidity sweep dan di atas pukul 21:00 WIB untuk mencegah triple swap rollover.'
       },
       GBPUSD: {
         badge: 'Rekomendasi #1 (PF 1.67 ⭐)',
@@ -344,6 +356,65 @@
         note: '<strong>NAS100:</strong> Rawan fakeout pada pembukaan Wall Street (20:30 WIB). Gunakan hanya sebagai referensi sentimen risiko global.'
       }
     };
+
+    function getSelectedModel() {
+      const saved = localStorage.getItem('sikucing_gemini_model') || 'gemini-3.5-flash-lite';
+      if (saved === 'custom') {
+        return (localStorage.getItem('sikucing_gemini_custom_model') || 'gemini-3.5-flash-lite').trim();
+      }
+      return saved;
+    }
+
+    function updateModelBadge() {
+      const badge = document.getElementById('visionModelBadge');
+      if (badge) badge.textContent = getSelectedModel();
+    }
+
+    function saveModelPreference() {
+      const sel = document.getElementById('geminiModelSelect').value;
+      const customInp = document.getElementById('customModelInput');
+      localStorage.setItem('sikucing_gemini_model', sel);
+      if (sel === 'custom') {
+        customInp.classList.remove('hidden');
+        localStorage.setItem('sikucing_gemini_custom_model', customInp.value.trim());
+      } else {
+        customInp.classList.add('hidden');
+      }
+      updateModelBadge();
+    }
+
+    async function callGeminiWithFallback(apiKey, parts) {
+      const primary = getSelectedModel();
+      const candidates = [primary, 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.5-pro']
+        .filter((v, i, a) => v && a.indexOf(v) === i);
+
+      let lastErr = 'Gagal terhubung ke Gemini API.';
+      for (const modelId of candidates) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }] })
+          });
+          const data = await res.json();
+          if (data.error) {
+            lastErr = data.error.message || JSON.stringify(data.error);
+            // Retry next fallback if model unavailable / overloaded / not found
+            if (/no longer available|not found|not supported|high demand|overloaded|quota/i.test(lastErr)) {
+              continue;
+            }
+            throw new Error(lastErr);
+          }
+          const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) {
+            return { text, modelUsed: modelId };
+          }
+        } catch (err) {
+          lastErr = err.message;
+        }
+      }
+      throw new Error(lastErr);
+    }
 
     function renderChart() {
       const container = document.getElementById('tv_chart_container');
@@ -533,7 +604,7 @@
       btn.disabled = true;
       btn.textContent = '⏳ Memindai struktur chart...';
       out.classList.remove('hidden');
-      out.textContent = 'Menghubungkan ke Gemini Vision...';
+      out.textContent = `Menghubungkan ke ${getSelectedModel()}...`;
 
       const userCtx = document.getElementById('visionContext').value || 'Analisa struktur harga, tren, dan peluang entry.';
       const prompt = `Kamu adalah analis kuantitatif profesional untuk akun prop firm FundingPips ($5,000, Daily DD max 5%). Analisa screenshot chart trading ini dengan konteks: "${userCtx}".
@@ -544,22 +615,13 @@ Berikan output terstruktur dalam Bahasa Indonesia:
 4. Catatan Manajemen Risiko Prop Firm.`;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: uploadedImageMime, data: uploadedImageBase64 } }
-              ]
-            }]
-          })
-        });
-        const data = await res.json();
-        if (data.error) throw new Error(data.error.message);
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Tidak ada respons dari model.';
-        out.textContent = text;
+        const { text, modelUsed } = await callGeminiWithFallback(apiKey, [
+          { text: prompt },
+          { inline_data: { mime_type: uploadedImageMime, data: uploadedImageBase64 } }
+        ]);
+        out.textContent = `${text}
+
+— Dianalisa oleh: ${modelUsed}`;
       } catch (err) {
         out.textContent = 'Gagal menganalisa chart: ' + err.message;
       } finally {
@@ -572,7 +634,8 @@ Berikan output terstruktur dalam Bahasa Indonesia:
       const val = document.getElementById('geminiApiKeyInput').value.trim();
       if (!val) return;
       localStorage.setItem('sikucing_gemini_key', val);
-      document.getElementById('apiKeyStatus').innerHTML = '<span class="text-emerald-400 font-semibold">✅ API Key tersimpan aman di perangkat ini.</span>';
+      saveModelPreference();
+      document.getElementById('apiKeyStatus').innerHTML = `<span class="text-emerald-400 font-semibold">✅ API Key & model (${getSelectedModel()}) tersimpan aman di perangkat ini.</span>`;
     }
 
     async function sendChat() {
@@ -593,22 +656,14 @@ Berikan output terstruktur dalam Bahasa Indonesia:
       }
 
       const loadingId = 'msg-' + Date.now();
-      box.innerHTML += `<div id="${loadingId}" class="text-slate-400 bg-slate-800/50 rounded-xl p-2.5">Mengetik analisa...</div>`;
+      box.innerHTML += `<div id="${loadingId}" class="text-slate-400 bg-slate-800/50 rounded-xl p-2.5">Mengetik analisa (${getSelectedModel()})...</div>`;
       box.scrollTop = box.scrollHeight;
 
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{ text: `Kamu adalah asisten trading kuantitatif untuk strategi S3 London ORB & S8 Ichimoku pada akun FundingPips ($5,000). Jawab singkat, tajam, dan praktis dalam Bahasa Indonesia: ${msg}` }]
-            }]
-          })
-        });
-        const data = await res.json();
-        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Terjadi gangguan jaringan.';
-        document.getElementById(loadingId).textContent = reply;
+        const { text } = await callGeminiWithFallback(apiKey, [
+          { text: `Kamu adalah asisten trading kuantitatif untuk strategi S3 London ORB & S8 Ichimoku pada akun FundingPips ($5,000). Jawab singkat, tajam, dan praktis dalam Bahasa Indonesia: ${msg}` }
+        ]);
+        document.getElementById(loadingId).textContent = text;
       } catch (e) {
         document.getElementById(loadingId).textContent = 'Error: ' + e.message;
       }
@@ -618,9 +673,20 @@ Berikan output terstruktur dalam Bahasa Indonesia:
     // Init
     window.addEventListener('DOMContentLoaded', () => {
       const savedKey = localStorage.getItem('sikucing_gemini_key');
+      const savedModel = localStorage.getItem('sikucing_gemini_model') || 'gemini-3.5-flash-lite';
+      const savedCustom = localStorage.getItem('sikucing_gemini_custom_model') || '';
+
+      document.getElementById('geminiModelSelect').value = savedModel;
+      if (savedModel === 'custom') {
+        const customInp = document.getElementById('customModelInput');
+        customInp.classList.remove('hidden');
+        customInp.value = savedCustom;
+      }
+      updateModelBadge();
+
       if (savedKey) {
         document.getElementById('geminiApiKeyInput').value = savedKey;
-        document.getElementById('apiKeyStatus').innerHTML = '<span class="text-emerald-400">✅ API Key aktif dari penyimpanan lokal.</span>';
+        document.getElementById('apiKeyStatus').innerHTML = `<span class="text-emerald-400">✅ API Key aktif • Model: ${getSelectedModel()}</span>`;
       }
       updateSessionClock();
       setInterval(updateSessionClock, 15000);
