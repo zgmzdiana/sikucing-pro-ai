@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B0E14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SiKucing Pro AI — Trading Analyzer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #0B0E14;
+      color: #E2E8F0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding-bottom: 76px;
+      overflow-x: hidden;
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #F5B041 0%, #D4AC0D 100%);
+      color: #0B0E14;
+    }
+    .card-dark {
+      background-color: #131926;
+      border: 1px solid #1E293B;
+    }
+    .nav-active {
+      color: #F5B041;
+    }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-[#0B0E14]/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl gold-gradient flex items-center justify-center font-extrabold text-base shadow">
+        🐱
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <h1 class="font-bold text-sm tracking-wide text-white">SiKucing Pro AI</h1>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold border border-amber-500/30">UNLOCKED</span>
+        </div>
+        <p id="sessionBanner" class="text-[11px] text-slate-400">Memuat jam sesi pasar...</p>
+      </div>
+    </div>
+    <button onclick="switchTab('settings')" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-medium">
+      ⚙️ API
+    </button>
+  </header>
+
+  <!-- TAB 1: LIVE CHART & OVERLAY -->
+  <main id="tab-chart" class="p-3 space-y-3">
+    <!-- Pair Selector -->
+    <div class="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+      <button onclick="selectPair('OANDA:XAUUSD', 'XAUUSD')" id="btn-XAUUSD" class="pair-btn px-3 py-1.5 rounded-lg text-xs font-bold gold-gradient shrink-0">XAUUSD</button>
+      <button onclick="selectPair('OANDA:GBPUSD', 'GBPUSD')" id="btn-GBPUSD" class="pair-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 shrink-0">GBPUSD ⭐</button>
+      <button onclick="selectPair('OANDA:EURUSD', 'EURUSD')" id="btn-EURUSD" class="pair-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 shrink-0">EURUSD</button>
+      <button onclick="selectPair('OANDA:USDJPY', 'USDJPY')" id="btn-USDJPY" class="pair-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 shrink-0">USDJPY</button>
+      <button onclick="selectPair('CAPITALCOM:US100', 'NAS100')" id="btn-NAS100" class="pair-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 shrink-0">NAS100</button>
+    </div>
+
+    <!-- Timeframe & Indicator Quick Bar -->
+    <div class="flex items-center justify-between card-dark rounded-xl px-3 py-2">
+      <div class="flex gap-1">
+        <button onclick="selectTF('15')" id="tf-15" class="tf-btn px-2.5 py-1 rounded text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">15m</button>
+        <button onclick="selectTF('60')" id="tf-60" class="tf-btn px-2.5 py-1 rounded text-xs font-semibold text-slate-400">1H</button>
+        <button onclick="selectTF('240')" id="tf-240" class="tf-btn px-2.5 py-1 rounded text-xs font-semibold text-slate-400">4H</button>
+        <button onclick="selectTF('D')" id="tf-D" class="tf-btn px-2.5 py-1 rounded text-xs font-semibold text-slate-400">1D</button>
+      </div>
+      <div class="flex gap-1.5">
+        <button onclick="toggleStudy('IchimokuCloud@tv-basicstudies')" class="text-[11px] px-2 py-1 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">+ Ichimoku</button>
+        <button onclick="toggleStudy('MAExp@tv-basicstudies')" class="text-[11px] px-2 py-1 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30 font-medium">+ EMA</button>
+      </div>
+    </div>
+
+    <!-- TradingView Widget Container -->
+    <div class="card-dark rounded-2xl overflow-hidden shadow-lg" style="height: 390px;">
+      <div id="tv_chart_container" style="width: 100%; height: 100%;"></div>
+    </div>
+
+    <!-- Strategy S3 & S8 Live Status Card -->
+    <div class="card-dark rounded-2xl p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">📡 Radar Strategi S3 & S8</span>
+        <span id="pairSuitabilityBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Optimal untuk S3 + S8</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-[#0B0E14] p-2.5 rounded-xl border border-slate-800">
+          <div class="text-slate-400 text-[11px]">S3 London ORB (M15)</div>
+          <div class="font-bold text-white mt-0.5">14:00 – 19:00 WIB</div>
+          <div class="text-[11px] text-emerald-400 mt-0.5">RR 1:4.0 | Body ≥ 45%</div>
+        </div>
+        <div class="bg-[#0B0E14] p-2.5 rounded-xl border border-slate-800">
+          <div class="text-slate-400 text-[11px]">S8 Ichimoku (H1)</div>
+          <div class="font-bold text-white mt-0.5">16:00 – 21:00 WIB</div>
+          <div class="text-[11px] text-amber-400 mt-0.5">RR 1:6.0 | Filter Kumo</div>
+        </div>
+      </div>
+      <p id="pairNotes" class="text-xs text-slate-300 leading-relaxed">
+        <strong>XAUUSD:</strong> Hindari entry S8 pada pukul 15:00 WIB (08:00 UTC) saat London Open liquidity sweep dan di atas pukul 21:00 WIB untuk mencegah triple swap rollover.
+      </p>
+    </div>
+  </main>
+
+  <!-- TAB 2: SIGNAL GENERATOR & PROP FIRM RISK TOOLS -->
+  <main id="tab-tools" class="hidden p-3 space-y-3.5">
+    <!-- S3 London ORB Setup Calculator -->
+    <div class="card-dark rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-amber-400">🎯 Kalkulator Sinyal S3 London ORB</h2>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Auto Filter ATR</span>
+      </div>
+      <p class="text-xs text-slate-400">Masukkan High & Low Sesi Asia (07:00–13:59 WIB) serta ATR(14) H1 untuk validasi otomatis.</p>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Pair</label>
+          <select id="orbPair" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2.5 py-2 text-white">
+            <option value="GBPUSD">GBPUSD (PF 1.67 ⭐)</option>
+            <option value="XAUUSD">XAUUSD (Gold)</option>
+            <option value="EURUSD">EURUSD</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">ATR(14) H1</label>
+          <input id="orbAtr" type="number" step="0.0001" value="0.0018" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2.5 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Asia High</label>
+          <input id="asiaHigh" type="number" step="0.0001" value="1.2745" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2.5 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Asia Low</label>
+          <input id="asiaLow" type="number" step="0.0001" value="1.2715" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2.5 py-2 text-white" />
+        </div>
+      </div>
+      <button onclick="calculateORB()" class="w-full py-2.5 rounded-xl font-bold text-xs gold-gradient shadow">
+        Hitung Level Breakout & Validasi Filter
+      </button>
+      <div id="orbResult" class="hidden bg-[#0B0E14] border border-slate-800 rounded-xl p-3 text-xs space-y-1.5"></div>
+    </div>
+
+    <!-- FundingPips Lot & Drawdown Calculator -->
+    <div class="card-dark rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-emerald-400">🛡️ Kalkulator Lot & Guard FundingPips</h2>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Max Daily DD 5%</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Saldo ($)</label>
+          <input id="fpBalance" type="number" value="5000" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Risk (%)</label>
+          <input id="fpRiskPct" type="number" step="0.05" value="0.55" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Jarak SL (Pips)</label>
+          <input id="fpSlPips" type="number" step="1" value="30" class="w-full bg-[#0B0E14] border border-slate-700 rounded-lg px-2 py-2 text-white" />
+        </div>
+      </div>
+      <button onclick="calculateLot()" class="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white">
+        Hitung Ukuran Lot Aman
+      </button>
+      <div id="lotResult" class="bg-[#0B0E14] border border-slate-800 rounded-xl p-3 text-xs text-slate-300">
+        Klik tombol di atas untuk menghitung lot presisi ($10/pip untuk GBPUSD/EURUSD & Gold 100oz).
+      </div>
+    </div>
+
+    <!-- Multi-Pair Backtest Matrix -->
+    <div class="card-dark rounded-2xl p-4 space-y-2.5">
+      <h2 class="font-bold text-sm text-white">📊 Matriks Peringkat Pair (Hasil Uji 59 Hari)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2">Pair</th>
+              <th class="py-2">Net%</th>
+              <th class="py-2">PF</th>
+              <th class="py-2">MaxDD</th>
+              <th class="py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60">
+            <tr>
+              <td class="py-2 font-bold text-emerald-400">GBPUSD</td>
+              <td class="py-2 text-emerald-400">+13.80%</td>
+              <td class="py-2 font-semibold">1.67</td>
+              <td class="py-2">6.08%</td>
+              <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">UTAMA</span></td>
+            </tr>
+            <tr>
+              <td class="py-2 font-bold text-amber-400">XAUUSD</td>
+              <td class="py-2 text-emerald-400">+1.47%</td>
+              <td class="py-2 font-semibold">1.12</td>
+              <td class="py-2">7.20%</td>
+              <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px]">AKTIF</span></td>
+            </tr>
+            <tr>
+              <td class="py-2 text-slate-400">USDJPY</td>
+              <td class="py-2 text-rose-400">-1.06%</td>
+              <td class="py-2">0.94</td>
+              <td class="py-2 text-rose-400">13.19%</td>
+              <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">SKIP</span></td>
+            </tr>
+            <tr>
+              <td class="py-2 text-slate-400">NAS100</td>
+              <td class="py-2 text-rose-400">-6.53%</td>
+              <td class="py-2">0.60</td>
+              <td class="py-2">6.53%</td>
+              <td class="py-2"><span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">SKIP</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- TAB 3: AI CHART VISION ANALYZER -->
+  <main id="tab-vision" class="hidden p-3 space-y-3.5">
+    <div class="card-dark rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-sm text-amber-400">👁️ AI Chart Screenshot Analyzer</h2>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Gemini Vision</span>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Unggah tangkapan layar chart dari <strong>MT5</strong> atau <strong>TradingView</strong>. AI akan membaca struktur SMC (BOS/FVG), posisi awan Ichimoku, dan merumuskan zona Entry, SL, serta TP yang aman untuk akun prop firm.
+      </p>
+
+      <label class="block border-2 border-dashed border-slate-700 hover:border-amber-500/60 rounded-2xl p-5 text-center cursor-pointer bg-[#0B0E14] transition">
+        <input type="file" id="chartImageInput" accept="image/*" class="hidden" onchange="previewChartImage(event)" />
+        <div id="uploadPlaceholder">
+          <div class="text-2xl mb-1">📸</div>
+          <div class="text-xs font-semibold text-white">Pilih Screenshot Chart dari Galeri</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Mendukung PNG / JPG (XAUUSD, GBPUSD, dll.)</div>
+        </div>
+        <img id="chartPreview" class="hidden max-h-56 mx-auto rounded-xl object-contain" />
+      </label>
+
+      <div>
+        <label class="text-xs text-slate-400 block mb-1">Konteks Tambahan (Opsional)</label>
+        <input id="visionContext" type="text" placeholder="Contoh: XAUUSD M15 sesi London, cek peluang S3/S8..." class="w-full bg-[#0B0E14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+      </div>
+
+      <button onclick="analyzeChartWithAI()" id="btnAnalyzeVision" class="w-full py-3 rounded-xl font-bold text-xs gold-gradient shadow">
+        🔍 Analisa Chart Sekarang
+      </button>
+
+      <div id="visionOutput" class="hidden bg-[#0B0E14] border border-slate-800 rounded-xl p-3.5 text-xs text-slate-200 leading-relaxed whitespace-pre-line"></div>
+    </div>
+  </main>
+
+  <!-- TAB 4: AI CO-PILOT & SETTINGS -->
+  <main id="tab-settings" class="hidden p-3 space-y-3.5">
+    <!-- Gemini API Key Setup -->
+    <div class="card-dark rounded-2xl p-4 space-y-3">
+      <h2 class="font-bold text-sm text-amber-400">🔑 Konfigurasi Gemini API Key (Privat di HP)</h2>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        API Key disimpan 100% di memori lokal browser HP kamu (<code>localStorage</code>) dan tidak pernah dikirim ke server mana pun selain langsung ke Google Gemini API.
+      </p>
+      <div class="flex gap-2">
+        <input id="geminiApiKeyInput" type="password" placeholder="Tempel AIzaSy... di sini" class="flex-1 bg-[#0B0E14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl font-bold text-xs gold-gradient">Simpan</button>
+      </div>
+      <div id="apiKeyStatus" class="text-[11px] text-slate-400"></div>
+    </div>
+
+    <!-- AI Trading Assistant Chat -->
+    <div class="card-dark rounded-2xl p-4 space-y-3">
+      <h2 class="font-bold text-sm text-white">🤖 Asisten Analisa Market AI</h2>
+      <div id="chatBox" class="bg-[#0B0E14] border border-slate-800 rounded-xl p-3 h-52 overflow-y-auto space-y-2.5 text-xs">
+        <div class="text-slate-300 bg-slate-800/70 rounded-xl p-2.5">
+          Halo Aldiyana! Tanya apa saja soal setup <strong>GBPUSD</strong>, <strong>XAUUSD</strong>, manajemen risiko <strong>FundingPips</strong>, atau evaluasi sesi London/NY hari ini.
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="chatInput" type="text" placeholder="Tulis pertanyaan analisa market..." class="flex-1 bg-[#0B0E14] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" onkeypress="if(event.key==='Enter') sendChat()" />
+        <button onclick="sendChat()" class="px-4 py-2 rounded-xl font-bold text-xs bg-amber-500 text-slate-950">Kirim</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0B0E14]/95 backdrop-blur border-t border-slate-800 grid grid-cols-4 py-2 text-center">
+    <button onclick="switchTab('chart')" id="nav-chart" class="nav-btn nav-active flex flex-col items-center gap-0.5">
+      <span class="text-base">📈</span>
+      <span class="text-[10px] font-semibold">Chart</span>
+    </button>
+    <button onclick="switchTab('tools')" id="nav-tools" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5">
+      <span class="text-base">🎯</span>
+      <span class="text-[10px] font-semibold">Sinyal & Lot</span>
+    </button>
+    <button onclick="switchTab('vision')" id="nav-vision" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5">
+      <span class="text-base">👁️</span>
+      <span class="text-[10px] font-semibold">AI Vision</span>
+    </button>
+    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn text-slate-400 flex flex-col items-center gap-0.5">
+      <span class="text-base">🤖</span>
+      <span class="text-[10px] font-semibold">Asisten & API</span>
+    </button>
+  </nav>
+
+  <!-- TradingView TV.js -->
+  <script src="https://s3.tradingview.com/tv.js"></script>
+  <script>
+    let currentSymbol = 'OANDA:XAUUSD';
+    let currentTF = '15';
+    let activeStudies = ['IchimokuCloud@tv-basicstudies'];
+    let uploadedImageBase64 = null;
+    let uploadedImageMime = 'image/jpeg';
+
+    const pairMeta = {
+      XAUUSD: {
+        badge: 'Aktif (S3 + S8 Filtered)',
+        badgeClass: 'bg-amber-500/20 text-amber-300',
+        note: '<strong>XAUUSD:</strong> Hindari entry S8 pada pukul 15:00 WIB (08:00 UTC) saat London Open sweep dan di atas pukul 21:00 WIB untuk mencegah triple swap rollover.'
+      },
+      GBPUSD: {
+        badge: 'Rekomendasi #1 (PF 1.67 ⭐)',
+        badgeClass: 'bg-emerald-500/20 text-emerald-300',
+        note: '<strong>GBPUSD:</strong> Unggul pada S3 London ORB (14:00–19:00 WIB) dengan Net +13.80% & Max DD 6.08% dalam backtest 59 hari. Gunakan risk 0.55% per setup.'
+      },
+      EURUSD: {
+        badge: 'Sesi London (S3 ORB)',
+        badgeClass: 'bg-sky-500/20 text-sky-300',
+        note: '<strong>EURUSD:</strong> Karakter pergerakan lebih halus dibanding GBPUSD; pastikan Asia Range minimal 0.5x ATR sebelum mengambil breakout London.'
+      },
+      USDJPY: {
+        badge: 'Waspada Volatilitas Yen',
+        badgeClass: 'bg-rose-500/20 text-rose-300',
+        note: '<strong>USDJPY:</strong> Backtest menunjukkan Max DD 13.19% pada mode ORB standar. Hanya gunakan untuk konfirmasi arah tren DXY/USD.'
+      },
+      NAS100: {
+        badge: 'Mode Observasi NY Open',
+        badgeClass: 'bg-rose-500/20 text-rose-300',
+        note: '<strong>NAS100:</strong> Rawan fakeout pada pembukaan Wall Street (20:30 WIB). Gunakan hanya sebagai referensi sentimen risiko global.'
+      }
+    };
+
+    function renderChart() {
+      const container = document.getElementById('tv_chart_container');
+      container.innerHTML = '';
+      if (typeof TradingView === 'undefined') {
+        container.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Memuat widget TradingView... Pastikan koneksi internet aktif.</div>';
+        return;
+      }
+      new TradingView.widget({
+        autosize: true,
+        symbol: currentSymbol,
+        interval: currentTF,
+        timezone: 'Asia/Jakarta',
+        theme: 'dark',
+        style: '1',
+        locale: 'id',
+        toolbar_bg: '#131926',
+        enable_publishing: false,
+        hide_side_toolbar: false,
+        allow_symbol_change: true,
+        studies: activeStudies,
+        container_id: 'tv_chart_container'
+      });
+    }
+
+    function selectPair(tvSymbol, shortName) {
+      currentSymbol = tvSymbol;
+      document.querySelectorAll('.pair-btn').forEach(b => {
+        b.className = 'pair-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 shrink-0';
+      });
+      const activeBtn = document.getElementById('btn-' + shortName);
+      if (activeBtn) activeBtn.className = 'pair-btn px-3 py-1.5 rounded-lg text-xs font-bold gold-gradient shrink-0';
+
+      const meta = pairMeta[shortName];
+      if (meta) {
+        const badge = document.getElementById('pairSuitabilityBadge');
+        badge.textContent = meta.badge;
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full font-semibold ' + meta.badgeClass;
+        document.getElementById('pairNotes').innerHTML = meta.note;
+      }
+      renderChart();
+    }
+
+    function selectTF(tf) {
+      currentTF = tf;
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.className = 'tf-btn px-2.5 py-1 rounded text-xs font-semibold text-slate-400';
+      });
+      const activeTf = document.getElementById('tf-' + tf);
+      if (activeTf) activeTf.className = 'tf-btn px-2.5 py-1 rounded text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40';
+      renderChart();
+    }
+
+    function toggleStudy(studyId) {
+      if (activeStudies.includes(studyId)) {
+        activeStudies = activeStudies.filter(s => s !== studyId);
+      } else {
+        activeStudies.push(studyId);
+      }
+      renderChart();
+    }
+
+    function switchTab(tabName) {
+      ['chart', 'tools', 'vision', 'settings'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        const nav = document.getElementById('nav-' + t);
+        nav.classList.remove('nav-active');
+        nav.classList.add('text-slate-400');
+      });
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+      const activeNav = document.getElementById('nav-' + tabName);
+      activeNav.classList.add('nav-active');
+      activeNav.classList.remove('text-slate-400');
+    }
+
+    function updateSessionClock() {
+      const now = new Date();
+      const utcH = now.getUTCHours();
+      const wibTime = now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+      let status = 'Sesi Asia (Akumulasi Box)';
+      if (utcH >= 7 && utcH < 9) status = '🟢 S3 London ORB Aktif';
+      else if (utcH >= 9 && utcH < 12) status = '🟢 S3 ORB + S8 Ichimoku Aktif';
+      else if (utcH >= 12 && utcH < 14) status = '🟡 S8 Ichimoku Aktif (NY Overlap)';
+      else if (utcH >= 14) status = '🔴 Jam Rawan Rollover (Standby)';
+      document.getElementById('sessionBanner').textContent = `${wibTime} WIB • ${status}`;
+    }
+
+    function calculateORB() {
+      const pair = document.getElementById('orbPair').value;
+      const atr = parseFloat(document.getElementById('orbAtr').value);
+      const hi = parseFloat(document.getElementById('asiaHigh').value);
+      const lo = parseFloat(document.getElementById('asiaLow').value);
+      const resBox = document.getElementById('orbResult');
+      resBox.classList.remove('hidden');
+
+      if (!(hi > lo) || !(atr > 0)) {
+        resBox.innerHTML = '<span class="text-rose-400 font-bold">Error: Asia High harus lebih besar dari Asia Low dan ATR > 0.</span>';
+        return;
+      }
+
+      const rng = hi - lo;
+      const ratio = rng / atr;
+      const dec = pair === 'XAUUSD' ? 2 : 5;
+      const valid = ratio >= 0.5 && ratio <= 4.5;
+      const slDist = Math.min(rng, 1.8 * atr);
+
+      const buySl = hi - slDist;
+      const buyTp = hi + slDist * 4.0;
+      const sellSl = lo + slDist;
+      const sellTp = lo - slDist * 4.0;
+
+      resBox.innerHTML = `
+        <div class="flex justify-between items-center pb-1.5 border-b border-slate-800">
+          <span class="font-bold text-white">Asia Range: ${rng.toFixed(dec)} (${ratio.toFixed(2)}x ATR)</span>
+          <span class="px-2 py-0.5 rounded font-bold ${valid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+            ${valid ? 'LOLOS FILTER ATR' : 'SKIP (DI LUAR 0.5–4.5x ATR)'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-emerald-950/30 border border-emerald-800/50 rounded-lg p-2">
+            <div class="text-emerald-400 font-bold">▲ BUY BREAKOUT</div>
+            <div>Entry: <strong>${hi.toFixed(dec)}</strong></div>
+            <div>SL: ${buySl.toFixed(dec)}</div>
+            <div>TP (1:4): <strong class="text-amber-400">${buyTp.toFixed(dec)}</strong></div>
+          </div>
+          <div class="bg-rose-950/30 border border-rose-800/50 rounded-lg p-2">
+            <div class="text-rose-400 font-bold">▼ SELL BREAKOUT</div>
+            <div>Entry: <strong>${lo.toFixed(dec)}</strong></div>
+            <div>SL: ${sellSl.toFixed(dec)}</div>
+            <div>TP (1:4): <strong class="text-amber-400">${sellTp.toFixed(dec)}</strong></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function calculateLot() {
+      const bal = parseFloat(document.getElementById('fpBalance').value) || 5000;
+      const riskPct = parseFloat(document.getElementById('fpRiskPct').value) || 0.55;
+      const slPips = parseFloat(document.getElementById('fpSlPips').value) || 30;
+      const riskUsd = bal * (riskPct / 100.0);
+      const rawLot = riskUsd / (slPips * 10.0);
+      const lot = Math.max(0.01, Math.floor(rawLot * 100) / 100);
+      const maxConsecutiveLoss = Math.floor((bal * 0.035) / riskUsd);
+
+      document.getElementById('lotResult').innerHTML = `
+        <div class="flex justify-between items-center">
+          <span>Ukuran Lot Presisi:</span>
+          <span class="text-base font-extrabold text-amber-400">${lot.toFixed(2)} Lot</span>
+        </div>
+        <div class="mt-1 text-slate-400">
+          Risiko Aktual: <strong class="text-white">$${riskUsd.toFixed(2)} (${riskPct}%)</strong> • Ketahanan Daily DD (3.5%): <strong class="text-emerald-400">${maxConsecutiveLoss}x SL beruntun</strong>.
+        </div>
+      `;
+    }
+
+    function previewChartImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      uploadedImageMime = file.type || 'image/jpeg';
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const dataUrl = e.target.result;
+        uploadedImageBase64 = dataUrl.split(',')[1];
+        const img = document.getElementById('chartPreview');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('uploadPlaceholder').classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function analyzeChartWithAI() {
+      const apiKey = localStorage.getItem('sikucing_gemini_key');
+      const out = document.getElementById('visionOutput');
+      const btn = document.getElementById('btnAnalyzeVision');
+
+      if (!uploadedImageBase64) {
+        alert('Pilih screenshot chart terlebih dahulu!');
+        return;
+      }
+      if (!apiKey) {
+        alert('Masukkan Gemini API Key dulu di tab Asisten & API.');
+        switchTab('settings');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Memindai struktur chart...';
+      out.classList.remove('hidden');
+      out.textContent = 'Menghubungkan ke Gemini Vision...';
+
+      const userCtx = document.getElementById('visionContext').value || 'Analisa struktur harga, tren, dan peluang entry.';
+      const prompt = `Kamu adalah analis kuantitatif profesional untuk akun prop firm FundingPips ($5,000, Daily DD max 5%). Analisa screenshot chart trading ini dengan konteks: "${userCtx}".
+Berikan output terstruktur dalam Bahasa Indonesia:
+1. Bias Tren & Struktur (BOS/CHoCH/Liquidity/Ichimoku)
+2. Keputusan: BUY / SELL / WAIT (jika kondisi sideways atau rawan fakeout, sarankan WAIT)
+3. Area Entry, Stop Loss (SL), dan Take Profit (TP) spesifik berdasarkan angka di chart
+4. Catatan Manajemen Risiko Prop Firm.`;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: uploadedImageMime, data: uploadedImageBase64 } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message);
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Tidak ada respons dari model.';
+        out.textContent = text;
+      } catch (err) {
+        out.textContent = 'Gagal menganalisa chart: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Analisa Chart Sekarang';
+      }
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('geminiApiKeyInput').value.trim();
+      if (!val) return;
+      localStorage.setItem('sikucing_gemini_key', val);
+      document.getElementById('apiKeyStatus').innerHTML = '<span class="text-emerald-400 font-semibold">✅ API Key tersimpan aman di perangkat ini.</span>';
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const box = document.getElementById('chatBox');
+      const msg = input.value.trim();
+      if (!msg) return;
+
+      box.innerHTML += `<div class="text-right"><span class="inline-block bg-amber-500/20 text-amber-200 border border-amber-500/30 rounded-xl px-3 py-2 text-left">${msg}</span></div>`;
+      input.value = '';
+      box.scrollTop = box.scrollHeight;
+
+      const apiKey = localStorage.getItem('sikucing_gemini_key');
+      if (!apiKey) {
+        box.innerHTML += `<div class="text-slate-300 bg-slate-800/70 rounded-xl p-2.5">Tempel <strong>Gemini API Key</strong> di atas agar Asisten AI bisa menjawab secara langsung.</div>`;
+        box.scrollTop = box.scrollHeight;
+        return;
+      }
+
+      const loadingId = 'msg-' + Date.now();
+      box.innerHTML += `<div id="${loadingId}" class="text-slate-400 bg-slate-800/50 rounded-xl p-2.5">Mengetik analisa...</div>`;
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: `Kamu adalah asisten trading kuantitatif untuk strategi S3 London ORB & S8 Ichimoku pada akun FundingPips ($5,000). Jawab singkat, tajam, dan praktis dalam Bahasa Indonesia: ${msg}` }]
+            }]
+          })
+        });
+        const data = await res.json();
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Terjadi gangguan jaringan.';
+        document.getElementById(loadingId).textContent = reply;
+      } catch (e) {
+        document.getElementById(loadingId).textContent = 'Error: ' + e.message;
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedKey = localStorage.getItem('sikucing_gemini_key');
+      if (savedKey) {
+        document.getElementById('geminiApiKeyInput').value = savedKey;
+        document.getElementById('apiKeyStatus').innerHTML = '<span class="text-emerald-400">✅ API Key aktif dari penyimpanan lokal.</span>';
+      }
+      updateSessionClock();
+      setInterval(updateSessionClock, 15000);
+      renderChart();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

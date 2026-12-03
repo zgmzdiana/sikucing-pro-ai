@@ -1,0 +1,26 @@
+{
+  "name": "SiKucing Pro AI - Trading Analyzer",
+  "short_name": "SiKucing AI",
+  "description": "Aplikasi Analisa Trading Multi-Pair (XAUUSD & GBPUSD), Sinyal S3 London ORB & S8 Ichimoku, Kalkulator Prop Firm, dan AI Chart Vision tanpa kunci IB broker.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0E14",
+  "theme_color": "#0B0E14",
+  "categories": ["finance", "business", "utilities"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
